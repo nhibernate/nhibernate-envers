@@ -42,6 +42,8 @@ namespace NHibernate.Envers.Synchronization
 				await (vwu.PerformAsync(executeSession, revisionData, cancellationToken)).ConfigureAwait(false);
 				entityChangeNotifier.EntityChanged(currentRevisionData, vwu);
 			}
+			
+			cleanTempSessions();
 		}
 
 
