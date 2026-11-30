@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NHibernate.Engine;
 using NHibernate.Envers.RevisionInfo;
 using NHibernate.Envers.Synchronization.Work;
@@ -15,6 +16,7 @@ namespace NHibernate.Envers.Synchronization
 		private readonly Queue<IAuditWorkUnit> undoQueue;
 		private readonly IDictionary<Tuple<string, object>, IAuditWorkUnit> usedIds;
 		private readonly EntityChangeNotifier entityChangeNotifier;
+		private readonly IList<ISession> tempSessions;
 		private object revisionData;
 		private bool revisionInfoPersistedInCurrentTransaction;
 
@@ -27,6 +29,7 @@ namespace NHibernate.Envers.Synchronization
 			undoQueue = new Queue<IAuditWorkUnit>();
 			usedIds = new Dictionary<Tuple<string, object>, IAuditWorkUnit>();
 			entityChangeNotifier = new EntityChangeNotifier(revisionInfoGenerator, session);
+			tempSessions = new List<ISession>();
 		}
 
 		public void AddWorkUnit(IAuditWorkUnit vwu)
@@ -46,7 +49,7 @@ namespace NHibernate.Envers.Synchronization
 				var usedIdsKey = new Tuple<string, object>(entityName, entityId);
 
 				var other = alreadyScheduledWorkUnit(usedIdsKey);
-				if(other!=null)
+				if (other != null)
 				{
 					var result = vwu.Dispatch(other);
 
@@ -67,6 +70,11 @@ namespace NHibernate.Envers.Synchronization
 					workUnits.AddLast(vwu);
 				}
 			}
+		}
+
+		public void AddTempSession(ISession session)
+		{
+			tempSessions.Add(session);
 		}
 
 		/// <summary>
@@ -122,8 +130,31 @@ namespace NHibernate.Envers.Synchronization
 				vwu.Perform(executeSession, revisionData);
 				entityChangeNotifier.EntityChanged(currentRevisionData, vwu);
 			}
+
+			cleanTempSessions();
 		}
 
+		private void cleanTempSessions()
+		{
+			while (tempSessions.Count > 0)
+			{
+				var tempSession = tempSessions.First();
+				try
+				{
+					if (tempSession.IsOpen)
+						tempSession.Close();
+					tempSession.Dispose();
+				}
+				catch (Exception e)
+				{
+					Console.WriteLine(e);
+				}
+				finally
+				{
+					tempSessions.Remove(tempSession);
+				}
+			}
+		}
 
 		public object CurrentRevisionData(ISession executeSession, bool persist)
 		{

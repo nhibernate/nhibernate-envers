@@ -7,9 +7,9 @@ using NHibernate.Util;
 
 namespace NHibernate.Envers.Tools
 {
-	public static class Toolz 
+	public static class Toolz
 	{
-		public static bool EntitiesEqual(ISessionImplementor session, object obj1, object obj2) 
+		public static bool EntitiesEqual(ISessionImplementor session, object obj1, object obj2)
 		{
 			var id1 = getIdentifier(session, obj1);
 			var id2 = getIdentifier(session, obj2);
@@ -26,23 +26,23 @@ namespace NHibernate.Envers.Tools
 					: session.GetEntityPersister(session.BestGuessEntityName(obj), obj).GetIdentifier(obj);
 		}
 
-		public static object GetTargetFromProxy(ISessionImplementor session, INHibernateProxy proxy) 
+		public static Tuple<object, ISession> GetTargetFromProxy(ISessionImplementor session, INHibernateProxy proxy)
 		{
-			if (!proxy.HibernateLazyInitializer.IsUninitialized) 
-				return proxy.HibernateLazyInitializer.GetImplementation();
+			if (!proxy.HibernateLazyInitializer.IsUninitialized)
+				return new Tuple<object, ISession>(proxy.HibernateLazyInitializer.GetImplementation(), null);
 
 			var lazyInitializer = proxy.HibernateLazyInitializer;
 			var proxySession = (ISession)lazyInitializer.Session;
 
 			var tempSession = proxySession == null
-				? CreateChildSession((ISession) session)
+				? CreateChildSession((ISession)session)
 				: CreateChildSession(proxySession);
-			return tempSession.Get(lazyInitializer.EntityName, lazyInitializer.Identifier);
+			return new Tuple<object, ISession>(tempSession.Get(lazyInitializer.EntityName, lazyInitializer.Identifier), tempSession);
 		}
 
 		public static bool ObjectsEqual(object obj1, object obj2)
 		{
-			if (obj1 == null) 
+			if (obj1 == null)
 			{
 				return obj2 == null;
 			}
@@ -61,7 +61,7 @@ namespace NHibernate.Envers.Tools
 
 			for (var i = 0; i < list.Count; i++)
 			{
-				ret.Add(new Tuple<int,object>(i, list[i]));
+				ret.Add(new Tuple<int, object>(i, list[i]));
 			}
 
 			return ret;
@@ -80,9 +80,9 @@ namespace NHibernate.Envers.Tools
 
 		public static bool ArraysEqual(object[] array1, object[] array2)
 		{
-			if (array1 == null) 
+			if (array1 == null)
 				return array2 == null;
-			if (array2 == null || array1.Length != array2.Length) 
+			if (array2 == null || array1.Length != array2.Length)
 				return false;
 			for (var i = 0; i < array1.Length; ++i)
 			{
